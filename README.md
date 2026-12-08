@@ -14,6 +14,9 @@ Situs: https://muzadidil.github.io/GITHUBPAGES_latihan_CAT_desa_firestore/
    Jawaban tidak bisa diubah.
 5. Jawaban tersimpan di Firestore, jadi bisa dilanjutkan di perangkat lain.
 
+Setelah semua soal dijawab (atau waktu habis) tampil **layar penutup**: animasi, nilai, waktu pengerjaan,
+podium, dan peringkat semua peserta.
+
 Tombol **Skor** menampilkan skor semua peserta (diperbarui sekitar tiap 1 menit). Tombolnya baru ada
 setelah login, tetapi nama dan skor di `cat_nilai` secara teknis bisa dibaca siapa saja (NIK tidak).
 Saat me-reset peserta, jalankan juga `alat/unggah_peserta.py` agar baris skornya kembali 0.

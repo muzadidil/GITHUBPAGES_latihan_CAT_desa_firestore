@@ -165,3 +165,62 @@ html.splash-on, html.splash-on body { overflow: hidden; }
   #splash .halo { opacity: .18; transform: translate(-50%, -50%); }
   #splash .shine { display: none; }
 }
+
+/* ---------- Layar penutup (selalu terang, seperti splash) ---------- */
+#penutup { min-height: 100vh; min-height: 100svh; background: #f4f5f7; color: #1b1b1d; color-scheme: light;
+  --card: #fff; --bd: #e0e2e6; --mut: #5f6368; --pri: #1271ab; --btn: #147cbb; --pri-s: #e6f2fa; text-align: center; }
+#penutup canvas { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 40; }
+#penutup main { max-width: 560px; margin: 0 auto; padding: calc(16px + var(--safe-t)) 14px calc(32px + var(--safe-b)); }
+#penutup .kartu { background: #fff; border: 1px solid var(--bd); border-radius: 20px; padding: 20px 16px; margin-bottom: 14px; }
+#penutup .muncul { opacity: 0; animation: tp-naik .6s cubic-bezier(.2, .8, .25, 1) forwards; animation-delay: var(--d); }
+@keyframes tp-naik { from { opacity: 0; transform: translateY(24px); } to { opacity: 1; transform: none; } }
+#penutup h1 { margin: 0; font-size: 2rem; line-height: 1.2; color: #ed1c24; }
+#penutup h2 { margin: 0 0 10px; font-size: 1.1rem; }
+#penutup .redup { color: var(--mut); margin: 0; }
+#penutup .t-nama { font-size: 1.35rem; font-weight: 800; margin: 6px 0 2px; }
+#penutup .cincin { margin: 16px auto 4px; width: 148px; height: 148px; border-radius: 50%; display: grid; place-items: center; background: conic-gradient(#159b42 calc(var(--p) * 1%), #e9ebee 0); }
+#penutup .cincin div { width: 120px; height: 120px; border-radius: 50%; background: #fff; display: grid; place-content: center; }
+#penutup .cincin b { font-size: 2.2rem; line-height: 1; font-variant-numeric: tabular-nums; }
+#penutup .cincin span { font-size: .75rem; color: var(--mut); }
+#penutup .angka { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 12px; }
+#penutup .angka div { background: #f4f5f7; border-radius: 12px; padding: 8px 2px; }
+#penutup .angka b { display: block; font-size: 1.2rem; font-variant-numeric: tabular-nums; }
+#penutup .angka span { font-size: .7rem; color: var(--mut); }
+#penutup .hijau { color: #117e36; }
+#penutup .merah { color: #c8141b; }
+#penutup .posisi { display: inline-block; margin-top: 14px; padding: 8px 18px; border-radius: 99px; background: #fcbc0a; font-weight: 800; }
+#penutup .podium { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; align-items: end; margin-bottom: 14px; }
+#penutup .juara { display: flex; flex-direction: column; align-items: center; min-width: 0; }
+#penutup .juara .n { font-size: .82rem; font-weight: 700; line-height: 1.25; min-height: 2.5em; display: flex; align-items: flex-end; }
+#penutup .juara .s { font-size: .75rem; color: var(--mut); margin-bottom: 4px; }
+#penutup .tiang { width: 100%; border-radius: 12px 12px 0 0; padding-top: 8px; color: #fff; font-size: 1.6rem; font-weight: 800; transform-origin: bottom; transform: scaleY(0); animation: tp-tumbuh .7s cubic-bezier(.2, .9, .25, 1.2) forwards; animation-delay: var(--d); }
+@keyframes tp-tumbuh { to { transform: scaleY(1); } }
+#penutup .j1 .tiang { height: 112px; background: #fcbc0a; color: #1b1b1d; }
+#penutup .j2 .tiang { height: 82px; background: #168bd2; }
+#penutup .j3 .tiang { height: 62px; background: #159b42; }
+#penutup tbody tr { opacity: 0; animation: tp-naik .4s ease forwards; animation-delay: var(--d); }
+#penutup tr.saya td { background: #fff3cd; font-weight: 800; }
+#penutup .btn.sm { margin-top: 8px; }
+.emb { --yellow: #fcbc0a; --red: #ed1c24; --blue: #168bd2; --green: #159b42; --ease-out: cubic-bezier(.2, .8, .25, 1); width: 190px; margin: 0 auto 8px; position: relative; isolation: isolate; }
+.emb .logo { display: block; width: 100%; height: auto; aspect-ratio: 1137 / 1162; overflow: visible; }
+.emb .logo { display: block; width: 100%; height: auto; aspect-ratio: 1137 / 1162; overflow: visible; }
+.emb .halo {
+  position: absolute; z-index: -1; left: 50%; top: 35.7%; width: 74%; aspect-ratio: 1; border-radius: 50%;
+  background: conic-gradient(from -45deg, var(--yellow) 0 25%, var(--red) 0 50%, var(--blue) 0 75%, var(--green) 0);
+  filter: blur(36px); opacity: 0; transform: translate(-50%, -50%) scale(.5);
+  animation: sp-halo-in 1000ms var(--ease-out) 1500ms forwards, sp-halo-breathe 3400ms ease-in-out 2500ms infinite;
+}
+.emb .emblem, .emb .ring, .emb .hand, .emb .ripple { transform-box: view-box; transform-origin: 0 0; }
+.emb .ring { animation: sp-ring-in 1000ms var(--ease-out) 50ms both; }
+.emb .sweep { stroke-dashoffset: 0; animation: sp-sweep 950ms cubic-bezier(.45, .05, .25, 1) 50ms both; }
+.emb .hand { animation: sp-hand-in 820ms var(--ease-out) both; animation-delay: calc(320ms + var(--n) * 190ms); }
+.emb .ripple { fill: none; stroke-width: 9; stroke-linecap: round; opacity: 0; animation: sp-ripple 750ms var(--ease-out) both; animation-delay: calc(820ms + var(--n) * 190ms); }
+.emb .emblem { animation: sp-thump 560ms ease-out 1470ms both; }
+.emb .ltr { transform-box: fill-box; transform-origin: 50% 100%; }
+.emb .w-laskar .ltr { animation: sp-letter-pop 620ms var(--ease-out) both; animation-delay: calc(1450ms + var(--i) * 75ms); }
+.emb .w-bima .ltr { transform-origin: 0% 100%; animation: sp-letter-dash 560ms var(--ease-out) both; animation-delay: calc(1880ms + var(--i) * 55ms); }
+.emb .shine { transform: translateX(0); animation: sp-shine 1100ms cubic-bezier(.5, 0, .3, 1) 2700ms both; }
+@media (prefers-reduced-motion: reduce) {
+  #penutup *, #penutup *::before, #penutup *::after { animation-duration: 1ms !important; animation-delay: 0ms !important; }
+  #penutup canvas { display: none; }
+}

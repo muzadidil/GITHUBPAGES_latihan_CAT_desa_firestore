@@ -12,7 +12,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="preconnect" href="https://www.gstatic.com" crossorigin>
 <link rel="preconnect" href="https://firestore.googleapis.com" crossorigin>
-<link rel="stylesheet" href="style.css?v=2">
+<link rel="stylesheet" href="style.css?v=3">
 </head>
 <body>
 <!-- Splash screen Laskar Bima Sakti (sekali per kunjungan; ketuk untuk melewati) -->
@@ -92,6 +92,7 @@
 <script>
 (function () {
   var el = document.getElementById("splash"), tampil;
+  window.LOGO = el.querySelector("svg").cloneNode(true);
   try {
     tampil = !sessionStorage.getItem("catdesa-splash");
     sessionStorage.setItem("catdesa-splash", "1");
@@ -158,6 +159,7 @@
     <div class="card" id="selesai" hidden>
       <h1 id="judul-selesai"></h1>
       <p id="ringkas"></p>
+      <button type="button" class="btn lebar" id="lihat-hasil">Lihat hasil &amp; peringkat</button>
     </div>
     <article class="card">
       <div id="nomor"></div>
@@ -181,6 +183,40 @@
   </dialog>
 </div>
 
+<div id="penutup" hidden>
+  <canvas id="konfeti" aria-hidden="true"></canvas>
+  <main>
+    <section class="kartu">
+      <div class="emb muncul" style="--d:0s" id="t-logo" aria-label="Laskar Bima Sakti"></div>
+      <h1 class="muncul" style="--d:1.9s" id="t-judul"></h1>
+      <p class="redup muncul" style="--d:2.1s" id="t-anak"></p>
+      <p class="t-nama muncul" style="--d:2.3s" id="t-nama"></p>
+      <p class="redup muncul" style="--d:2.4s">Latihan CAT Desa</p>
+      <div class="muncul" style="--d:2.6s">
+        <div class="cincin" id="t-cincin" style="--p:0"><div><b id="t-nilai">0</b><span>nilai dari 100</span></div></div>
+      </div>
+      <div class="angka muncul" style="--d:2.8s">
+        <div><b id="t-benar" class="hijau">0</b><span>Benar</span></div>
+        <div><b id="t-salah" class="merah">0</b><span>Salah</span></div>
+        <div><b id="t-jawab">0</b><span>Dijawab</span></div>
+        <div><b id="t-lama">-</b><span>Waktu</span></div>
+      </div>
+      <div class="posisi muncul" style="--d:3.4s" id="t-posisi">Menghitung peringkat…</div>
+    </section>
+    <section class="kartu muncul" style="--d:3.8s">
+      <h2>Peringkat</h2>
+      <div class="podium" id="t-podium"></div>
+      <table>
+        <thead><tr><th>No</th><th>Nama</th><th>Benar</th><th>Dijawab</th><th>Nilai</th></tr></thead>
+        <tbody id="t-tabel"></tbody>
+      </table>
+      <button type="button" class="btn o sm" id="t-muat">Muat ulang peringkat</button>
+    </section>
+    <button type="button" class="btn lebar" id="t-bahas">Lihat pembahasan soal</button>
+    <button type="button" class="btn o sm" id="t-keluar">Keluar</button>
+  </main>
+</div>
+
 <dialog id="papan" aria-labelledby="judul-skor">
   <div class="papan-atas">
     <h1 id="judul-skor">Skor Semua Peserta</h1>
@@ -188,13 +224,13 @@
   </div>
   <p class="mut kecil" id="info-skor" role="status"></p>
   <table>
-    <thead><tr><th>No</th><th>Nama</th><th>Benar</th><th>Dijawab</th><th>Score</th></tr></thead>
+    <thead><tr><th>No</th><th>Nama</th><th>Benar</th><th>Dijawab</th><th>Nilai</th></tr></thead>
     <tbody id="isi-skor"></tbody>
   </table>
   <button type="button" class="btn o sm" id="muat-skor">Muat ulang</button>
 </dialog>
 
 <script src="soal.js?v=1"></script>
-<script type="module" src="app.js?v=2"></script>
+<script type="module" src="app.js?v=3"></script>
 </body>
 </html>

@@ -50,11 +50,14 @@ setInterval(() => {
     tampilSoal();
     scrollTo(0, 0);
     kirimNilai(true);
+    if (!reviu) tampilPenutup();
   }
 }, 1000);
 
 // ---------- score ----------
 const kunciSoal = (i) => HURUF[SOAL[i][2]];
+const koma = (x) => x.toFixed(1).replace(".", ",");
+const nilaiAkhir = (benar) => koma((benar * 100) / SOAL.length);
 function hitung() {
   const nomor = Object.keys(data.jawab);
   const benar = nomor.filter((n) => data.jawab[n] === kunciSoal(n - 1)).length;
@@ -69,18 +72,20 @@ function tampilScore() {
   $("s-total").textContent = "dari " + SOAL.length;
   $("selesai").hidden = !semuaDijawab() && !waktuHabis();
   $("judul-selesai").textContent = semuaDijawab() ? "Semua soal sudah dijawab" : "Waktu habis";
-  $("ringkas").textContent = `Benar ${s.benar}, salah ${s.salah}, tidak dijawab ${SOAL.length - s.dijawab}. Nilai akhir ${((s.benar * 100) / SOAL.length).toFixed(1).replace(".", ",")} dari 100.`;
+  $("ringkas").textContent = `Benar ${s.benar}, salah ${s.salah}, tidak dijawab ${SOAL.length - s.dijawab}. Nilai akhir ${nilaiAkhir(s.benar)} dari 100.`;
 }
 
 // ---------- sinkron dengan Firestore ----------
 function layar(nama) {
-  for (const id of ["masuk", "siap", "ujian"]) $(id).hidden = id !== nama;
+  if (nama !== "penutup") putaran++; // hentikan konfeti dan hitungan yang masih berjalan
+  for (const id of ["masuk", "siap", "ujian", "penutup"]) $(id).hidden = id !== nama;
 }
 function bukaUjian() {
   sudahHabis = waktuHabis();
   posisi = belumDijawab();
-  layar("ujian");
   tampilSoal();
+  if ((semuaDijawab() || waktuHabis()) && !reviu) tampilPenutup();
+  else layar("ujian");
 }
 
 let terkirim = 0; // jumlah jawaban yang sudah ada di server
@@ -101,7 +106,10 @@ async function sinkron() {
     // Salinan dari percobaan sebelum di-reset tidak dipakai.
     const lokal = data.mulai === mulai ? data.jawab : {};
     // Jawaban yang sudah ada di server menang; jawaban yang belum terkirim ikut digabung.
-    data = { mulai, jawab: { ...lokal, ...server.jawab } };
+    const akhir = data.mulai === mulai ? data.akhir : undefined;
+    data = { mulai, jawab: { ...lokal, ...server.jawab }, akhir };
+    // Semua sudah dijawab di server: jam simpan terakhir = jam selesai.
+    if (Object.keys(server.jawab).length >= SOAL.length) data.akhir = server.at.toMillis();
     terkirim = Object.keys(server.jawab).length;
     tercatat = { dijawab: terkirim, benar: server.benar };
     tersinkron = true;
@@ -191,12 +199,12 @@ async function muatPapan() {
   try {
     await kirimNilai(true);
     const semua = await ambilSemuaNilai();
-    semua.sort((a, b) => b.benar - a.benar || a.dijawab - b.dijawab || a.nama.localeCompare(b.nama));
+    semua.sort(urutan);
     $("isi-skor").replaceChildren(
       ...semua.map((p, i) => {
         const tr = el("tr", "", p.no === sesi?.no ? "saya" : "");
-        const persen = p.dijawab ? Math.round((p.benar * 100) / p.dijawab) + "%" : "-";
-        tr.append(el("td", String(i + 1)), el("td", p.nama), el("td", String(p.benar)), el("td", String(p.dijawab)), el("td", persen));
+        const nilai = p.dijawab ? nilaiAkhir(p.benar) : "-";
+        tr.append(el("td", String(i + 1)), el("td", p.nama), el("td", String(p.benar)), el("td", String(p.dijawab)), el("td", nilai));
         return tr;
       }),
     );
@@ -216,6 +224,162 @@ $("skor").onclick = $("skor-siap").onclick = bukaPapan;
 $("muat-skor").onclick = muatPapan;
 $("tutup-skor").onclick = () => $("papan").close();
 $("papan").onclose = () => clearInterval(segarkan);
+
+// ---------- layar penutup ----------
+let reviu = false; // peserta sedang melihat pembahasan, jangan dibawa kembali ke penutup
+let putaran = 0;
+let mulaiPenutup = 0;
+const urutan = (a, b) => b.benar - a.benar || a.dijawab - b.dijawab || a.nama.localeCompare(b.nama);
+const tunda = (detik) => Math.max(0, detik - (performance.now() - mulaiPenutup) / 1000).toFixed(2) + "s";
+
+function lamaPengerjaan() {
+  const ms = semuaDijawab() ? data.akhir && data.akhir - data.mulai : DURASI;
+  if (!ms) return "-";
+  const menit = Math.round(Math.max(0, Math.min(DURASI, ms)) / 60000);
+  return `${Math.floor(menit / 60)}:${String(menit % 60).padStart(2, "0")}`;
+}
+
+function hitungNaik(id, akhir, jeda, tulisAngka) {
+  const saya = putaran;
+  setTimeout(() => {
+    const awal = performance.now();
+    (function langkah(t) {
+      if (saya !== putaran) return;
+      const p = Math.max(0, Math.min(1, (t - awal) / 1200));
+      tulisAngka($(id), akhir * (1 - Math.pow(1 - p, 3)));
+      if (p < 1) requestAnimationFrame(langkah);
+    })(awal);
+  }, jeda);
+}
+
+function tampilPenutup() {
+  if (!sesi || !data.mulai) return;
+  // Splash masih tampil: tunggu selesai supaya animasinya terlihat.
+  if (document.getElementById("splash")) {
+    layar("ujian");
+    setTimeout(tampilPenutup, 300);
+    return;
+  }
+  if (!semuaDijawab() && !waktuHabis()) return;
+  const baru = $("penutup").hidden;
+  $("dialog").close();
+  $("papan").close();
+  layar("penutup");
+  const s = hitung(), lengkap = semuaDijawab();
+  $("t-judul").textContent = lengkap ? "Selamat!" : "Waktu Habis";
+  $("t-anak").textContent = lengkap ? "Anda sudah menyelesaikan semua soal" : "Terima kasih, Anda sudah berlatih";
+  $("t-nama").textContent = sesi.nama;
+  $("t-lama").textContent = lamaPengerjaan();
+  if (!baru) {
+    // Sudah tampil: cukup perbarui angkanya tanpa mengulang animasi.
+    putaran++;
+    $("t-nilai").textContent = nilaiAkhir(s.benar);
+    $("t-cincin").style.setProperty("--p", (s.benar * 100) / SOAL.length);
+    $("t-benar").textContent = s.benar;
+    $("t-salah").textContent = s.salah;
+    $("t-jawab").textContent = s.dijawab;
+    muatPeringkat();
+    return;
+  }
+  putaran++;
+  mulaiPenutup = performance.now();
+  if (window.LOGO) $("t-logo").replaceChildren(window.LOGO.cloneNode(true));
+  for (const id of ["t-benar", "t-salah", "t-jawab"]) $(id).textContent = "0";
+  $("t-nilai").textContent = "0,0";
+  $("t-cincin").style.setProperty("--p", 0);
+  hitungNaik("t-nilai", (s.benar * 100) / SOAL.length, 2700, (e, v) => {
+    e.textContent = koma(v);
+    $("t-cincin").style.setProperty("--p", v);
+  });
+  hitungNaik("t-benar", s.benar, 2900, (e, v) => (e.textContent = Math.round(v)));
+  hitungNaik("t-salah", s.salah, 2900, (e, v) => (e.textContent = Math.round(v)));
+  hitungNaik("t-jawab", s.dijawab, 2900, (e, v) => (e.textContent = Math.round(v)));
+  scrollTo(0, 0);
+  if (lengkap) {
+    const saya = putaran;
+    setTimeout(() => saya === putaran && konfeti(), 1900);
+  }
+  $("t-posisi").textContent = "Menghitung peringkat…";
+  $("t-podium").replaceChildren();
+  $("t-tabel").replaceChildren();
+  muatPeringkat();
+}
+
+let muatKe = 0;
+async function muatPeringkat() {
+  const milik = sesi, ke = ++muatKe;
+  try {
+    await rantai; // jawaban terakhir tersimpan dulu
+    await kirimNilai(true);
+    const semua = await ambilSemuaNilai();
+    if (sesi !== milik || ke !== muatKe) return;
+    // Baris sendiri memakai angka di perangkat ini, supaya tetap pas walau belum terkirim.
+    const s = hitung();
+    let aku = semua.find((p) => p.no === milik.no) || semua.find((p) => p.nama === milik.nama);
+    if (!aku) semua.push((aku = { nama: milik.nama }));
+    aku.benar = s.benar;
+    aku.dijawab = s.dijawab;
+    semua.sort(urutan);
+    $("t-posisi").textContent = `Peringkat ${semua.indexOf(aku) + 1} dari ${semua.length} peserta`;
+    $("t-podium").replaceChildren(
+      ...[[1, 2, 4.5], [0, 1, 5], [2, 3, 4.2]].map(([i, no, detik]) => {
+        const p = semua[i]?.dijawab ? semua[i] : null; // yang belum menjawab tidak naik podium
+        const kotak = el("div", "", "juara j" + no);
+        const tiang = el("div", String(no), "tiang");
+        tiang.style.setProperty("--d", tunda(detik));
+        kotak.append(el("div", p ? p.nama : "Belum ada", "n"), el("div", p ? `${p.benar} benar` : "-", "s"), tiang);
+        return kotak;
+      }),
+    );
+    $("t-tabel").replaceChildren(
+      ...semua.map((p, i) => {
+        const tr = el("tr", "", p === aku ? "saya" : "");
+        tr.style.setProperty("--d", tunda(5.2 + i * 0.05));
+        tr.append(el("td", String(i + 1)), el("td", p.nama), el("td", String(p.benar)), el("td", String(p.dijawab)), el("td", p.dijawab ? nilaiAkhir(p.benar) : "-"));
+        return tr;
+      }),
+    );
+  } catch (e) {
+    console.warn(e);
+    if (sesi === milik && ke === muatKe) $("t-posisi").textContent = "Peringkat belum bisa dimuat";
+  }
+}
+
+function konfeti() {
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const saya = putaran, kanvas = $("konfeti"), g = kanvas.getContext("2d");
+  const W = (kanvas.width = innerWidth), H = (kanvas.height = innerHeight);
+  const warna = ["#fcbc0a", "#ed1c24", "#168bd2", "#159b42"];
+  const keping = Array.from({ length: 180 }, (_, i) => ({
+    x: i % 2 ? 0 : W, y: H * 0.65, vx: (i % 2 ? 1 : -1) * (2 + (Math.random() * W) / 90), vy: -6 - Math.random() * 11,
+    s: 6 + Math.random() * 7, r: Math.random() * 6, vr: (Math.random() - 0.5) * 0.3, c: warna[i % 4],
+  }));
+  const awal = performance.now();
+  (function gambar(t) {
+    g.clearRect(0, 0, W, H);
+    if (saya !== putaran || t - awal > 4500) return;
+    for (const p of keping) {
+      p.vy = (p.vy + 0.24) * 0.99; p.vx *= 0.985; p.x += p.vx; p.y += p.vy; p.r += p.vr;
+      g.save(); g.translate(p.x, p.y); g.rotate(p.r); g.fillStyle = p.c; g.fillRect(-p.s / 2, -p.s / 4, p.s, p.s / 2); g.restore();
+    }
+    requestAnimationFrame(gambar);
+  })(awal);
+}
+
+$("t-muat").onclick = () => {
+  mulaiPenutup = -1e9; // tanpa jeda animasi
+  $("t-posisi").textContent = "Menghitung peringkat…";
+  muatPeringkat();
+};
+$("t-bahas").onclick = () => {
+  reviu = true;
+  layar("ujian");
+  pindah(0);
+};
+$("lihat-hasil").onclick = () => {
+  reviu = false;
+  tampilPenutup();
+};
 
 // ---------- tampilan soal ----------
 function belumDijawab() {
@@ -281,9 +445,15 @@ function pindah(i) {
 function jawabSoal(h) {
   if (data.jawab[posisi + 1] || waktuHabis()) return;
   data.jawab[posisi + 1] = h;
+  if (semuaDijawab()) data.akhir = Date.now() + selisihJam;
   simpanLokal();
   tampilSoal();
   kirim();
+  if (semuaDijawab()) {
+    // Beri waktu melihat koreksi soal terakhir, lalu tampilkan penutup.
+    const milik = sesi;
+    setTimeout(() => sesi === milik && !reviu && tampilPenutup(), 1800);
+  }
 }
 $("utama").onclick = () => pindah(posisi + 1);
 $("mundur").onclick = () => pindah(posisi - 1);
@@ -314,6 +484,7 @@ function masukSebagai(s) {
   tersinkron = false;
   terkirim = 0;
   tercatat = null;
+  reviu = false;
   $("nama").textContent = $("siap-nama").textContent = sesi.nama;
   $("pesan-mulai").textContent = "";
   // Sudah pernah mulai di perangkat ini: langsung tampil walaupun internet sedang putus.
@@ -389,7 +560,7 @@ $("form-masuk").onsubmit = async (e) => {
   $("tombol-masuk").disabled = false;
 };
 
-$("keluar").onclick = $("keluar-siap").onclick = () => {
+$("keluar").onclick = $("keluar-siap").onclick = $("t-keluar").onclick = () => {
   if (!confirm("Keluar dari akun ini?")) return;
   try { localStorage.removeItem(SESI); } catch {}
   halamanMasuk();
