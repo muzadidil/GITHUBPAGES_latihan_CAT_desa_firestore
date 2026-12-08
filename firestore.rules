@@ -1,0 +1,40 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ---------- Latihan CAT Desa (login NIK) ----------
+    // ID dokumen = SHA-256 dari NIK. Hanya bisa dibaca satu per satu oleh yang tahu NIK-nya,
+    // tidak bisa didaftar, dan hanya diisi admin (alat/unggah_peserta.py atau Console).
+    match /cat_peserta/{kunci} {
+      allow get: if true;
+      allow list, write: if false;
+    }
+
+    // Jawaban dan score tiap peserta terdaftar. Jawaban yang sudah di-CHECK tidak bisa diubah.
+    match /cat_kemajuan/{kunci} {
+      allow get: if true;
+      allow list, delete: if false;
+      // Dibuat saat tombol Mulai ditekan: jam mulai dari server, belum ada jawaban.
+      allow create: if kemajuanSah(kunci, request.resource.data)
+        && request.resource.data.mulai == request.time
+        && request.resource.data.dijawab == 0;
+      // Waktu 2 jam, plus 5 menit untuk jawaban yang telat terkirim karena internet.
+      allow update: if kemajuanSah(kunci, request.resource.data)
+        && request.resource.data.mulai == resource.data.mulai
+        && request.time <= resource.data.mulai + duration.value(125, 'm')
+        && request.resource.data.jawab.diff(resource.data.jawab).changedKeys().size() == 0
+        && request.resource.data.jawab.diff(resource.data.jawab).removedKeys().size() == 0;
+    }
+
+    function kemajuanSah(kunci, d) {
+      let kolom = ['nama', 'jawab', 'dijawab', 'benar', 'mulai', 'at'];
+      return exists(/databases/$(database)/documents/cat_peserta/$(kunci))
+        && d.keys().hasAll(kolom) && d.keys().hasOnly(kolom)
+        && d.nama == get(/databases/$(database)/documents/cat_peserta/$(kunci)).data.nama
+        && d.jawab is map
+        && d.dijawab == d.jawab.size() && d.dijawab <= 500
+        && d.benar is int && d.benar >= 0 && d.benar <= d.dijawab
+        && d.at == request.time;
+    }
+  }
+}

@@ -1,0 +1,10 @@
+# Data pribadi peserta (NIK): JANGAN pernah diunggah
+data/
+*.csv
+*.xlsx
+*.pdf
+*.jpeg
+*.log
+.firebase/
+.firebaserc
+__pycache__/
