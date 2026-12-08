@@ -26,6 +26,29 @@ service cloud.firestore {
         && request.resource.data.jawab.diff(resource.data.jawab).removedKeys().size() == 0;
     }
 
+    // Penghubung nomor papan skor ke dokumen peserta. Hanya dibaca oleh aturan di bawah.
+    match /cat_nomor/{no} {
+      allow read, write: if false;
+    }
+
+    // Papan skor: bisa dilihat, dan isinya harus sama dengan jawaban yang tercatat,
+    // jadi skor tidak bisa dikarang. Baris dibuat admin saat peserta diunggah.
+    match /cat_nilai/{no} {
+      allow get, list: if true;
+      allow create, delete: if false;
+      allow update: if nilaiSah(no, request.resource.data);
+    }
+
+    function nilaiSah(no, d) {
+      let kunci = get(/databases/$(database)/documents/cat_nomor/$(no)).data.kunci;
+      let k = getAfter(/databases/$(database)/documents/cat_kemajuan/$(kunci)).data;
+      let kolom = ['nama', 'dijawab', 'benar', 'at'];
+      return d.keys().hasAll(kolom) && d.keys().hasOnly(kolom)
+        && d.nama == resource.data.nama
+        && d.dijawab == k.dijawab && d.benar == k.benar
+        && d.at == request.time;
+    }
+
     function kemajuanSah(kunci, d) {
       let kolom = ['nama', 'jawab', 'dijawab', 'benar', 'mulai', 'at'];
       return exists(/databases/$(database)/documents/cat_peserta/$(kunci))

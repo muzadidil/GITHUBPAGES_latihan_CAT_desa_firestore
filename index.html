@@ -12,7 +12,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="preconnect" href="https://www.gstatic.com" crossorigin>
 <link rel="preconnect" href="https://firestore.googleapis.com" crossorigin>
-<link rel="stylesheet" href="style.css?v=1">
+<link rel="stylesheet" href="style.css?v=2">
 </head>
 <body>
 <!-- Splash screen Laskar Bima Sakti (sekali per kunjungan; ketuk untuk melewati) -->
@@ -130,10 +130,11 @@
   <h1 id="siap-nama"></h1>
   <div class="card">
     <p><b>500 soal, waktu 2 jam (120 menit).</b></p>
-    <p class="mut">Waktu berjalan sejak tombol Mulai ditekan dan tidak berhenti walaupun halaman ditutup. Setiap jawaban yang sudah di-CHECK tidak bisa diubah.</p>
+    <p class="mut">Waktu berjalan sejak tombol Mulai ditekan dan tidak berhenti walaupun halaman ditutup. Jawaban langsung dikoreksi begitu dipilih dan tidak bisa diubah.</p>
     <button type="button" class="btn lebar" id="tombol-mulai">Mulai</button>
     <p id="pesan-mulai" class="salah-t kecil" role="alert"></p>
   </div>
+  <button type="button" class="btn o sm" id="skor-siap">Skor Semua</button>
   <button type="button" class="btn o sm" id="keluar-siap">Keluar</button>
 </main>
 
@@ -169,7 +170,8 @@
     <div class="dock-in">
       <button type="button" class="btn o" id="mundur" aria-label="Soal sebelumnya">&lsaquo;</button>
       <button type="button" class="btn o" id="daftar">Nomor</button>
-      <button type="button" class="btn" id="utama">CHECK</button>
+      <button type="button" class="btn o" id="skor">Skor</button>
+      <button type="button" class="btn g" id="utama">Lanjut</button>
       <button type="button" class="btn o" id="maju" aria-label="Soal berikutnya">&rsaquo;</button>
     </div>
   </nav>
@@ -179,7 +181,20 @@
   </dialog>
 </div>
 
+<dialog id="papan" aria-labelledby="judul-skor">
+  <div class="papan-atas">
+    <h1 id="judul-skor">Skor Semua Peserta</h1>
+    <button type="button" class="btn o sm" id="tutup-skor">Tutup</button>
+  </div>
+  <p class="mut kecil" id="info-skor" role="status"></p>
+  <table>
+    <thead><tr><th>No</th><th>Nama</th><th>Benar</th><th>Dijawab</th><th>Score</th></tr></thead>
+    <tbody id="isi-skor"></tbody>
+  </table>
+  <button type="button" class="btn o sm" id="muat-skor">Muat ulang</button>
+</dialog>
+
 <script src="soal.js?v=1"></script>
-<script type="module" src="app.js?v=1"></script>
+<script type="module" src="app.js?v=2"></script>
 </body>
 </html>

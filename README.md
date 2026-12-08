@@ -10,9 +10,13 @@ Situs: https://muzadidil.github.io/GITHUBPAGES_latihan_CAT_desa_firestore/
 2. Masuk dengan **NIK**. Hanya NIK yang terdaftar yang bisa masuk.
 3. **500 soal, urutan tetap** (tidak diacak, pilihan jawaban juga tidak), **waktu 2 jam**
    sejak tombol Mulai ditekan. Jam mulai dicatat server, tidak berhenti walau halaman ditutup.
-4. Pilih jawaban, tekan **CHECK**: langsung dikoreksi, ada pembahasan, dan score di atas berubah.
-   Jawaban yang sudah di-CHECK tidak bisa diubah.
+4. Begitu pilihan diketuk, jawaban **langsung dikoreksi**, ada pembahasan, dan score di atas berubah.
+   Jawaban tidak bisa diubah.
 5. Jawaban tersimpan di Firestore, jadi bisa dilanjutkan di perangkat lain.
+
+Tombol **Skor** menampilkan skor semua peserta (diperbarui sekitar tiap 1 menit). Tombolnya baru ada
+setelah login, tetapi nama dan skor di `cat_nilai` secara teknis bisa dibaca siapa saja (NIK tidak).
+Saat me-reset peserta, jalankan juga `alat/unggah_peserta.py` agar baris skornya kembali 0.
 
 "Score" di layar = persentase benar dari soal yang sudah dijawab. Nilai akhir = benar / 500.
 

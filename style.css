@@ -82,6 +82,16 @@ input { width: 100%; min-height: 52px; padding: 0 14px; border: 1.5px solid var(
 .dock-in .btn { flex: 1; }
 .dock-in .btn.o { flex: 0 0 auto; }
 
+/* Papan skor semua peserta */
+.papan-atas { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.papan-atas h1 { font-size: 1.1rem; margin: 0; }
+table { width: 100%; border-collapse: collapse; margin: 4px 0 12px; font-size: .88rem; }
+th, td { padding: 7px 4px; border-bottom: 1px solid var(--bd); text-align: right; font-variant-numeric: tabular-nums; }
+th:nth-child(2), td:nth-child(2) { text-align: left; }
+th { font-size: .72rem; color: var(--mut); }
+tr.saya td { background: var(--pri-s); font-weight: 700; }
+#siap .btn.sm { margin: 0 4px; }
+
 /* Daftar nomor */
 dialog { width: min(560px, calc(100% - 24px)); max-height: 80vh; padding: 14px; border: 1px solid var(--bd); border-radius: 16px; background: var(--card); color: var(--tx); }
 dialog::backdrop { background: rgba(0, 0, 0, .5); }

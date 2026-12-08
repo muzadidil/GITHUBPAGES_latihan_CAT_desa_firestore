@@ -1,6 +1,8 @@
 // Penyimpanan di Cloud Firestore.
 // - cat_peserta/{kunci}  : { nama }. kunci = SHA-256 dari NIK, jadi NIK tidak disimpan apa adanya.
 // - cat_kemajuan/{kunci} : { nama, jawab: { "1": "B", ... }, dijawab, benar, mulai, at }
+// - cat_nilai/{no}       : { nama, dijawab, benar, at } untuk papan skor. no = nomor acak.
+// - cat_nomor/{no}       : { kunci }, hanya dipakai aturan keamanan (tidak bisa dibaca dari situs).
 // Aturan aksesnya ada di firestore.rules.
 import { firebaseConfig } from "./firebase-config.js";
 
@@ -58,4 +60,16 @@ export async function simpanKemajuan(kunci, { jawab, benar }) {
     benar,
     at: f.serverTimestamp(),
   });
+}
+
+// Ditolak aturan bila tidak sama dengan yang tercatat di cat_kemajuan.
+export async function simpanNilai(no, { nama, dijawab, benar }) {
+  const f = await firestore();
+  await f.setDoc(f.doc(f.db, "cat_nilai", no), { nama, dijawab, benar, at: f.serverTimestamp() });
+}
+
+export async function ambilSemuaNilai() {
+  const f = await firestore();
+  const snap = await f.getDocs(f.collection(f.db, "cat_nilai"));
+  return snap.docs.map((d) => ({ ...d.data(), no: d.id }));
 }

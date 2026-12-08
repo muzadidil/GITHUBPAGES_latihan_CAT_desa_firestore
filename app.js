@@ -1,4 +1,4 @@
-import { kunciNik, ambilPeserta, ambilKemajuan, mulaiKemajuan, simpanKemajuan } from "./db.js";
+import { kunciNik, ambilPeserta, ambilKemajuan, mulaiKemajuan, simpanKemajuan, simpanNilai, ambilSemuaNilai } from "./db.js?v=2";
 
 const SOAL = window.SOAL;
 const HURUF = "ABCDE";
@@ -6,10 +6,9 @@ const SESI = "catdesa-sesi";
 const DURASI = 2 * 60 * 60 * 1000;
 const $ = (id) => document.getElementById(id);
 
-let sesi = null; // { kunci, nama }
+let sesi = null; // { kunci, nama, no: nomor acak di papan skor }
 let data = null; // { mulai: jam mulai dari server (ms), jawab: { "1": "B" } }
 let posisi = 0; // indeks soal yang tampil
-let pilihan = null; // huruf yang dipilih tetapi belum di-CHECK
 let tersinkron = false; // data server sudah digabung ke perangkat ini
 
 // ---------- penyimpanan di perangkat (cadangan saat internet putus) ----------
@@ -48,9 +47,9 @@ setInterval(() => {
   tampilWaktu();
   if (waktuHabis() && !sudahHabis) {
     sudahHabis = true;
-    pilihan = null;
     tampilSoal();
     scrollTo(0, 0);
+    kirimNilai(true);
   }
 }, 1000);
 
@@ -104,14 +103,18 @@ async function sinkron() {
     // Jawaban yang sudah ada di server menang; jawaban yang belum terkirim ikut digabung.
     data = { mulai, jawab: { ...lokal, ...server.jawab } };
     terkirim = Object.keys(server.jawab).length;
+    tercatat = { dijawab: terkirim, benar: server.benar };
     tersinkron = true;
     simpanLokal();
     bukaUjian();
   }
   const jumlah = Object.keys(data.jawab).length;
   if (jumlah === terkirim) return;
-  await simpanKemajuan(milik.kunci, { jawab: { ...data.jawab }, benar: hitung().benar });
-  if (sesi === milik) terkirim = jumlah;
+  const benar = hitung().benar;
+  await simpanKemajuan(milik.kunci, { jawab: { ...data.jawab }, benar });
+  if (sesi !== milik) return;
+  terkirim = jumlah;
+  tercatat = { dijawab: jumlah, benar };
 }
 
 let rantai = Promise.resolve();
@@ -127,6 +130,7 @@ function kirim() {
         await sinkron();
       }
       $("status").textContent = "Tersimpan";
+      kirimNilai(semuaDijawab());
     } catch (e) {
       console.warn("Belum tersimpan:", e);
       if (e?.code === "permission-denied" && data.mulai && waktuHabis()) {
@@ -150,6 +154,68 @@ function kirim() {
   });
 }
 addEventListener("online", () => sesi && setelJam().then(kirim));
+
+// ---------- papan skor semua peserta ----------
+// Skor di papan dikirim paling sering sekali semenit, supaya kuota gratis Firestore cukup.
+const JEDA_NILAI = 60 * 1000;
+let tercatat = null; // { dijawab, benar } yang sudah tersimpan di server
+let nilaiTerkirim = "";
+let waktuNilai = 0;
+let tundaNilai = null;
+async function kirimNilai(segera) {
+  const milik = sesi;
+  if (!milik?.no || !tercatat) return;
+  const sisa = JEDA_NILAI - (Date.now() - waktuNilai);
+  if (!segera && sisa > 0) {
+    tundaNilai ??= setTimeout(() => kirimNilai(true), sisa);
+    return;
+  }
+  clearTimeout(tundaNilai);
+  tundaNilai = null;
+  const isi = milik.no + ":" + tercatat.dijawab + ":" + tercatat.benar;
+  if (isi === nilaiTerkirim) return;
+  waktuNilai = Date.now();
+  try {
+    await simpanNilai(milik.no, { nama: milik.nama, ...tercatat });
+    nilaiTerkirim = isi;
+  } catch (e) {
+    console.warn("Skor belum terkirim:", e);
+  }
+}
+addEventListener("visibilitychange", () => document.visibilityState === "hidden" && kirimNilai(true));
+
+let segarkan = null;
+async function muatPapan() {
+  const info = $("info-skor");
+  info.textContent = "Memuat…";
+  try {
+    await kirimNilai(true);
+    const semua = await ambilSemuaNilai();
+    semua.sort((a, b) => b.benar - a.benar || a.dijawab - b.dijawab || a.nama.localeCompare(b.nama));
+    $("isi-skor").replaceChildren(
+      ...semua.map((p, i) => {
+        const tr = el("tr", "", p.no === sesi?.no ? "saya" : "");
+        const persen = p.dijawab ? Math.round((p.benar * 100) / p.dijawab) + "%" : "-";
+        tr.append(el("td", String(i + 1)), el("td", p.nama), el("td", String(p.benar)), el("td", String(p.dijawab)), el("td", persen));
+        return tr;
+      }),
+    );
+    info.textContent = `${semua.length} peserta. Diperbarui ${new Date().toLocaleTimeString("id-ID")}.`;
+  } catch (e) {
+    console.warn(e);
+    info.textContent = "Skor belum bisa dimuat. Periksa internet lalu tekan Muat ulang.";
+  }
+}
+function bukaPapan() {
+  $("papan").showModal();
+  muatPapan();
+  clearInterval(segarkan);
+  segarkan = setInterval(() => document.visibilityState === "visible" && muatPapan(), JEDA_NILAI);
+}
+$("skor").onclick = $("skor-siap").onclick = bukaPapan;
+$("muat-skor").onclick = muatPapan;
+$("tutup-skor").onclick = () => $("papan").close();
+$("papan").onclose = () => clearInterval(segarkan);
 
 // ---------- tampilan soal ----------
 function belumDijawab() {
@@ -183,9 +249,7 @@ function tampilSoal() {
       } else if (habis) {
         b.disabled = true;
       } else {
-        b.classList.toggle("pilih", h === pilihan);
-        b.setAttribute("aria-pressed", h === pilihan);
-        b.onclick = () => { pilihan = h; tampilSoal(); };
+        b.onclick = () => jawabSoal(h);
       }
       return b;
     }),
@@ -201,10 +265,7 @@ function tampilSoal() {
     hasil.firstChild.append(el("b", betul ? "Jawaban kamu benar" : `Salah. Jawaban yang benar: ${HURUF[k]}`, betul ? "ok" : "bad"));
   }
   const utama = $("utama");
-  const lanjut = Boolean(jawab) || habis;
-  utama.textContent = lanjut ? "Lanjut" : "CHECK";
-  utama.classList.toggle("g", lanjut);
-  utama.disabled = lanjut ? posisi === SOAL.length - 1 : !pilihan;
+  utama.disabled = (!jawab && !habis) || posisi === SOAL.length - 1;
   $("mundur").disabled = posisi === 0;
   $("maju").disabled = posisi === SOAL.length - 1;
   tampilScore();
@@ -213,20 +274,18 @@ function tampilSoal() {
 
 function pindah(i) {
   posisi = Math.max(0, Math.min(SOAL.length - 1, i));
-  pilihan = null;
   tampilSoal();
   scrollTo(0, 0);
 }
 
-$("utama").onclick = () => {
-  if (data.jawab[posisi + 1] || waktuHabis()) return pindah(posisi + 1);
-  if (!pilihan) return;
-  data.jawab[posisi + 1] = pilihan;
-  pilihan = null;
+function jawabSoal(h) {
+  if (data.jawab[posisi + 1] || waktuHabis()) return;
+  data.jawab[posisi + 1] = h;
   simpanLokal();
   tampilSoal();
   kirim();
-};
+}
+$("utama").onclick = () => pindah(posisi + 1);
 $("mundur").onclick = () => pindah(posisi - 1);
 $("maju").onclick = () => pindah(posisi + 1);
 
@@ -254,15 +313,30 @@ function masukSebagai(s) {
   data.mulai ??= null;
   tersinkron = false;
   terkirim = 0;
-  pilihan = null;
+  tercatat = null;
   $("nama").textContent = $("siap-nama").textContent = sesi.nama;
   $("pesan-mulai").textContent = "";
   // Sudah pernah mulai di perangkat ini: langsung tampil walaupun internet sedang putus.
   if (data.mulai) bukaUjian();
   setelJam().then(kirim);
+  if (!s.no) lengkapiSesi(s);
+}
+
+async function lengkapiSesi(s) {
+  try {
+    const peserta = await ambilPeserta(s.kunci);
+    if (!peserta?.no || sesi !== s) return;
+    s.no = peserta.no;
+    tulis(SESI, s);
+    kirimNilai(true);
+  } catch (e) {
+    console.warn(e);
+  }
 }
 
 function halamanMasuk() {
+  clearTimeout(tundaNilai);
+  tundaNilai = null;
   sesi = null;
   layar("masuk");
   $("nik").value = "";
@@ -303,7 +377,7 @@ $("form-masuk").onsubmit = async (e) => {
     const peserta = await ambilPeserta(kunci);
     if (!peserta) pesan.textContent = "NIK tidak terdaftar. Hubungi panitia.";
     else {
-      const s = { kunci, nama: peserta.nama };
+      const s = { kunci, nama: peserta.nama, no: peserta.no };
       tulis(SESI, s);
       $("tombol-masuk").disabled = false;
       masukSebagai(s);
