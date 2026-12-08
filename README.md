@@ -17,6 +17,11 @@ Situs: https://muzadidil.github.io/GITHUBPAGES_latihan_CAT_desa_firestore/
 Setelah semua soal dijawab (atau waktu habis) tampil **layar penutup**: animasi, nilai, waktu pengerjaan,
 podium, dan peringkat semua peserta.
 
+**Lulus** jika benar 400 soal atau lebih (80% dari 500). Merah = belum lulus, hijau = lulus.
+**Ujian ulang** bisa dilakukan setelah semua soal dijawab atau waktu habis; yang dipakai di papan dan
+peringkat adalah hasil terbaik. Kuota gratis Firestore 20.000 penulisan per hari, kira-kira cukup untuk
+35 kali pengerjaan penuh 500 soal dalam sehari.
+
 Tombol **Skor** menampilkan skor semua peserta (diperbarui sekitar tiap 1 menit). Tombolnya baru ada
 setelah login, tetapi nama dan skor di `cat_nilai` secara teknis bisa dibaca siapa saja (NIK tidak).
 Saat me-reset peserta, jalankan juga `alat/unggah_peserta.py` agar baris skornya kembali 0.

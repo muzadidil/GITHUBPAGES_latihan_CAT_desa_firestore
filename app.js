@@ -1,9 +1,10 @@
-import { kunciNik, ambilPeserta, ambilKemajuan, mulaiKemajuan, simpanKemajuan, simpanNilai, ambilSemuaNilai } from "./db.js?v=2";
+import { kunciNik, ambilPeserta, ambilKemajuan, mulaiKemajuan, ulangiKemajuan, simpanKemajuan, simpanNilai, ambilSemuaNilai } from "./db.js?v=4";
 
 const SOAL = window.SOAL;
 const HURUF = "ABCDE";
 const SESI = "catdesa-sesi";
 const DURASI = 2 * 60 * 60 * 1000;
+const BATAS_LULUS = Math.ceil(window.SOAL.length * 0.8); // 400 dari 500
 const $ = (id) => document.getElementById(id);
 
 let sesi = null; // { kunci, nama, no: nomor acak di papan skor }
@@ -58,6 +59,11 @@ setInterval(() => {
 const kunciSoal = (i) => HURUF[SOAL[i][2]];
 const koma = (x) => x.toFixed(1).replace(".", ",");
 const nilaiAkhir = (benar) => koma((benar * 100) / SOAL.length);
+// Hasil yang dipakai: benar lebih banyak; bila sama, yang salahnya lebih sedikit (sama dengan firestore.rules).
+const pilihTerbaik = (kini, lalu) =>
+  !lalu || kini.benar > lalu.benar || (kini.benar === lalu.benar && kini.dijawab <= lalu.dijawab) ? kini : lalu;
+const terbaikServer = (d) => (d.terbaikBenar == null ? null : { benar: d.terbaikBenar, dijawab: d.terbaikDijawab });
+const kelasLulus = (p) => (p.dijawab ? (p.benar >= BATAS_LULUS ? "lulus" : "gagal") : "");
 function hitung() {
   const nomor = Object.keys(data.jawab);
   const benar = nomor.filter((n) => data.jawab[n] === kunciSoal(n - 1)).length;
@@ -107,7 +113,7 @@ async function sinkron() {
     const lokal = data.mulai === mulai ? data.jawab : {};
     // Jawaban yang sudah ada di server menang; jawaban yang belum terkirim ikut digabung.
     const akhir = data.mulai === mulai ? data.akhir : undefined;
-    data = { mulai, jawab: { ...lokal, ...server.jawab }, akhir };
+    data = { mulai, jawab: { ...lokal, ...server.jawab }, akhir, ke: server.ke ?? 1, terbaik: terbaikServer(server) };
     // Semua sudah dijawab di server: jam simpan terakhir = jam selesai.
     if (Object.keys(server.jawab).length >= SOAL.length) data.akhir = server.at.toMillis();
     terkirim = Object.keys(server.jawab).length;
@@ -119,7 +125,7 @@ async function sinkron() {
   const jumlah = Object.keys(data.jawab).length;
   if (jumlah === terkirim) return;
   const benar = hitung().benar;
-  await simpanKemajuan(milik.kunci, { jawab: { ...data.jawab }, benar });
+  await simpanKemajuan(milik.kunci, { jawab: { ...data.jawab }, benar, ke: data.ke ?? 1 });
   if (sesi !== milik) return;
   terkirim = jumlah;
   tercatat = { dijawab: jumlah, benar };
@@ -180,11 +186,12 @@ async function kirimNilai(segera) {
   }
   clearTimeout(tundaNilai);
   tundaNilai = null;
-  const isi = milik.no + ":" + tercatat.dijawab + ":" + tercatat.benar;
+  const pakai = pilihTerbaik(tercatat, data.terbaik);
+  const isi = milik.no + ":" + pakai.dijawab + ":" + pakai.benar;
   if (isi === nilaiTerkirim) return;
   waktuNilai = Date.now();
   try {
-    await simpanNilai(milik.no, { nama: milik.nama, ...tercatat });
+    await simpanNilai(milik.no, { nama: milik.nama, benar: pakai.benar, dijawab: pakai.dijawab });
     nilaiTerkirim = isi;
   } catch (e) {
     console.warn("Skor belum terkirim:", e);
@@ -202,7 +209,7 @@ async function muatPapan() {
     semua.sort(urutan);
     $("isi-skor").replaceChildren(
       ...semua.map((p, i) => {
-        const tr = el("tr", "", p.no === sesi?.no ? "saya" : "");
+        const tr = el("tr", "", (p.no === sesi?.no ? "saya " : "") + kelasLulus(p));
         const nilai = p.dijawab ? nilaiAkhir(p.benar) : "-";
         tr.append(el("td", String(i + 1)), el("td", p.nama), el("td", String(p.benar)), el("td", String(p.dijawab)), el("td", nilai));
         return tr;
@@ -270,6 +277,14 @@ function tampilPenutup() {
   $("t-anak").textContent = lengkap ? "Anda sudah menyelesaikan semua soal" : "Terima kasih, Anda sudah berlatih";
   $("t-nama").textContent = sesi.nama;
   $("t-lama").textContent = lamaPengerjaan();
+  const pakai = pilihTerbaik(s, data.terbaik);
+  const lulus = pakai.benar >= BATAS_LULUS;
+  $("t-status").textContent = lulus ? "LULUS" : "TIDAK LULUS";
+  $("t-status").className = "status " + (lulus ? "lulus" : "gagal");
+  $("t-info").textContent =
+    (data.ke > 1 ? `Percobaan ke-${data.ke}: nilai ${nilaiAkhir(s.benar)}. Nilai yang dipakai: ${nilaiAkhir(pakai.benar)}. ` : "") +
+    `Lulus jika benar ${BATAS_LULUS} soal atau lebih (80%).`;
+  $("t-cincin").classList.toggle("gagal", s.benar < BATAS_LULUS);
   if (!baru) {
     // Sudah tampil: cukup perbarui angkanya tanpa mengulang animasi.
     putaran++;
@@ -314,7 +329,7 @@ async function muatPeringkat() {
     const semua = await ambilSemuaNilai();
     if (sesi !== milik || ke !== muatKe) return;
     // Baris sendiri memakai angka di perangkat ini, supaya tetap pas walau belum terkirim.
-    const s = hitung();
+    const s = pilihTerbaik(hitung(), data.terbaik);
     let aku = semua.find((p) => p.no === milik.no) || semua.find((p) => p.nama === milik.nama);
     if (!aku) semua.push((aku = { nama: milik.nama }));
     aku.benar = s.benar;
@@ -324,7 +339,7 @@ async function muatPeringkat() {
     $("t-podium").replaceChildren(
       ...[[1, 2, 4.5], [0, 1, 5], [2, 3, 4.2]].map(([i, no, detik]) => {
         const p = semua[i]?.dijawab ? semua[i] : null; // yang belum menjawab tidak naik podium
-        const kotak = el("div", "", "juara j" + no);
+        const kotak = el("div", "", "juara j" + no + " " + (p ? kelasLulus(p) : ""));
         const tiang = el("div", String(no), "tiang");
         tiang.style.setProperty("--d", tunda(detik));
         kotak.append(el("div", p ? p.nama : "Belum ada", "n"), el("div", p ? `${p.benar} benar` : "-", "s"), tiang);
@@ -333,7 +348,7 @@ async function muatPeringkat() {
     );
     $("t-tabel").replaceChildren(
       ...semua.map((p, i) => {
-        const tr = el("tr", "", p === aku ? "saya" : "");
+        const tr = el("tr", "", (p === aku ? "saya " : "") + kelasLulus(p));
         tr.style.setProperty("--d", tunda(5.2 + i * 0.05));
         tr.append(el("td", String(i + 1)), el("td", p.nama), el("td", String(p.benar)), el("td", String(p.dijawab)), el("td", p.dijawab ? nilaiAkhir(p.benar) : "-"));
         return tr;
@@ -380,6 +395,38 @@ $("lihat-hasil").onclick = () => {
   reviu = false;
   tampilPenutup();
 };
+
+// ---------- ujian ulang ----------
+async function ulangi() {
+  if (!confirm("Ulangi ujian dari soal 1?\n\nWaktu 2 jam berjalan lagi dari sekarang. Nilai terbaik Anda tetap disimpan.")) return;
+  const milik = sesi;
+  const tombol = [$("ulang"), $("t-ulang")];
+  tombol.forEach((b) => (b.disabled = true));
+  $("t-pesan").textContent = "";
+  try {
+    await setelJam();
+    kirim(); // jawaban percobaan ini harus tercatat dulu
+    await rantai;
+    if (sesi !== milik) return;
+    if (Object.keys(data.jawab).length !== terkirim) throw new Error("jawaban belum tersimpan");
+    const server = await ambilKemajuan(milik.kunci);
+    // Belum diulang dari perangkat lain: kosongkan untuk percobaan baru.
+    if (server && server.mulai.toMillis() === data.mulai) {
+      const terbaik = pilihTerbaik({ benar: server.benar, dijawab: server.dijawab }, terbaikServer(server));
+      await ulangiKemajuan(milik.kunci, { nama: milik.nama, ke: (server.ke ?? 1) + 1, terbaik });
+    }
+    reviu = false;
+    tersinkron = false;
+    kirim();
+  } catch (e) {
+    console.warn(e);
+    $("t-pesan").textContent = "Belum bisa mengulang. Periksa internet lalu coba lagi.";
+    alert($("t-pesan").textContent);
+  } finally {
+    tombol.forEach((b) => (b.disabled = false));
+  }
+}
+$("ulang").onclick = $("t-ulang").onclick = ulangi;
 
 // ---------- tampilan soal ----------
 function belumDijawab() {

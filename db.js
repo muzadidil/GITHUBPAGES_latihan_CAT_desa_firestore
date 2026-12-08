@@ -1,6 +1,6 @@
 // Penyimpanan di Cloud Firestore.
 // - cat_peserta/{kunci}  : { nama }. kunci = SHA-256 dari NIK, jadi NIK tidak disimpan apa adanya.
-// - cat_kemajuan/{kunci} : { nama, jawab: { "1": "B", ... }, dijawab, benar, mulai, at }
+// - cat_kemajuan/{kunci} : { nama, jawab: { "1": "B", ... }, dijawab, benar, mulai, at, ke?, terbaikBenar?, terbaikDijawab? }
 // - cat_nilai/{no}       : { nama, dijawab, benar, at } untuk papan skor. no = nomor acak.
 // - cat_nomor/{no}       : { kunci }, hanya dipakai aturan keamanan (tidak bisa dibaca dari situs).
 // Aturan aksesnya ada di firestore.rules.
@@ -52,12 +52,29 @@ export async function mulaiKemajuan(kunci, nama) {
   });
 }
 
-export async function simpanKemajuan(kunci, { jawab, benar }) {
+// Ujian ulang: jawaban dikosongkan, waktu mulai lagi, hasil terbaik dibawa.
+export async function ulangiKemajuan(kunci, { nama, ke, terbaik }) {
+  const f = await firestore();
+  await f.setDoc(f.doc(f.db, "cat_kemajuan", kunci), {
+    nama,
+    jawab: {},
+    dijawab: 0,
+    benar: 0,
+    mulai: f.serverTimestamp(),
+    at: f.serverTimestamp(),
+    ke,
+    terbaikBenar: terbaik.benar,
+    terbaikDijawab: terbaik.dijawab,
+  });
+}
+
+export async function simpanKemajuan(kunci, { jawab, benar, ke }) {
   const f = await firestore();
   await f.updateDoc(f.doc(f.db, "cat_kemajuan", kunci), {
     jawab,
     dijawab: Object.keys(jawab).length,
     benar,
+    ke, // ditolak bila perangkat ini masih memegang percobaan lama
     at: f.serverTimestamp(),
   });
 }

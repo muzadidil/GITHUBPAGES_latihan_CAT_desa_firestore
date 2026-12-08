@@ -12,7 +12,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="preconnect" href="https://www.gstatic.com" crossorigin>
 <link rel="preconnect" href="https://firestore.googleapis.com" crossorigin>
-<link rel="stylesheet" href="style.css?v=3">
+<link rel="stylesheet" href="style.css?v=4">
 </head>
 <body>
 <!-- Splash screen Laskar Bima Sakti (sekali per kunjungan; ketuk untuk melewati) -->
@@ -131,7 +131,7 @@
   <h1 id="siap-nama"></h1>
   <div class="card">
     <p><b>500 soal, waktu 2 jam (120 menit).</b></p>
-    <p class="mut">Waktu berjalan sejak tombol Mulai ditekan dan tidak berhenti walaupun halaman ditutup. Jawaban langsung dikoreksi begitu dipilih dan tidak bisa diubah.</p>
+    <p class="mut">Waktu berjalan sejak tombol Mulai ditekan dan tidak berhenti walaupun halaman ditutup. Jawaban langsung dikoreksi begitu dipilih dan tidak bisa diubah. <b>Lulus jika benar 400 soal atau lebih (80%).</b> Ujian boleh diulang; nilai terbaik yang dipakai.</p>
     <button type="button" class="btn lebar" id="tombol-mulai">Mulai</button>
     <p id="pesan-mulai" class="salah-t kecil" role="alert"></p>
   </div>
@@ -160,6 +160,7 @@
       <h1 id="judul-selesai"></h1>
       <p id="ringkas"></p>
       <button type="button" class="btn lebar" id="lihat-hasil">Lihat hasil &amp; peringkat</button>
+      <button type="button" class="btn o lebar" id="ulang">Ulangi ujian</button>
     </div>
     <article class="card">
       <div id="nomor"></div>
@@ -201,10 +202,13 @@
         <div><b id="t-jawab">0</b><span>Dijawab</span></div>
         <div><b id="t-lama">-</b><span>Waktu</span></div>
       </div>
+      <div class="muncul" style="--d:3.1s"><div id="t-status" class="status"></div></div>
+      <p class="redup kecil muncul" style="--d:3.2s" id="t-info"></p>
       <div class="posisi muncul" style="--d:3.4s" id="t-posisi">Menghitung peringkat…</div>
     </section>
     <section class="kartu muncul" style="--d:3.8s">
       <h2>Peringkat</h2>
+      <p class="redup kecil">Merah: belum lulus (benar di bawah 400). Hijau: lulus.</p>
       <div class="podium" id="t-podium"></div>
       <table>
         <thead><tr><th>No</th><th>Nama</th><th>Benar</th><th>Dijawab</th><th>Nilai</th></tr></thead>
@@ -212,6 +216,8 @@
       </table>
       <button type="button" class="btn o sm" id="t-muat">Muat ulang peringkat</button>
     </section>
+    <button type="button" class="btn g lebar" id="t-ulang">Ulangi ujian</button>
+    <p id="t-pesan" class="salah-t kecil" role="alert"></p>
     <button type="button" class="btn lebar" id="t-bahas">Lihat pembahasan soal</button>
     <button type="button" class="btn o sm" id="t-keluar">Keluar</button>
   </main>
@@ -223,6 +229,7 @@
     <button type="button" class="btn o sm" id="tutup-skor">Tutup</button>
   </div>
   <p class="mut kecil" id="info-skor" role="status"></p>
+  <p class="mut kecil">Nilai terbaik tiap peserta. Merah: belum lulus (benar di bawah 400). Hijau: lulus.</p>
   <table>
     <thead><tr><th>No</th><th>Nama</th><th>Benar</th><th>Dijawab</th><th>Nilai</th></tr></thead>
     <tbody id="isi-skor"></tbody>
@@ -231,6 +238,6 @@
 </dialog>
 
 <script src="soal.js?v=1"></script>
-<script type="module" src="app.js?v=3"></script>
+<script type="module" src="app.js?v=4"></script>
 </body>
 </html>

@@ -79,10 +79,14 @@ def main():
         minta("cat_nomor/" + no, {"kunci": {"stringValue": k}})
         # Baris papan skor mengikuti jawaban yang sudah tercatat (0 bila belum mulai).
         maju = minta("cat_kemajuan/" + k) or {}
+        angka = lambda kolom, kosong: int(maju.get(kolom, {}).get("integerValue", kosong))
+        kini = (angka("benar", 0), -angka("dijawab", 0))
+        lalu = (angka("terbaikBenar", -1), -angka("terbaikDijawab", 0))
+        benar, minus_dijawab = max(kini, lalu)
         minta("cat_nilai/" + no, {
             "nama": {"stringValue": nama},
-            "dijawab": maju.get("dijawab", {"integerValue": "0"}),
-            "benar": maju.get("benar", {"integerValue": "0"}),
+            "dijawab": {"integerValue": str(-minus_dijawab)},
+            "benar": {"integerValue": str(benar)},
             "at": {"timestampValue": datetime.datetime.now(datetime.timezone.utc).isoformat()},
         })
     print(f"{len(daftar)} peserta terunggah.")

@@ -224,3 +224,18 @@ html.splash-on, html.splash-on body { overflow: hidden; }
   #penutup *, #penutup *::before, #penutup *::after { animation-duration: 1ms !important; animation-delay: 0ms !important; }
   #penutup canvas { display: none; }
 }
+
+/* ---------- Lulus / belum lulus ---------- */
+tr.lulus td { color: var(--ok); }
+tr.gagal td { color: var(--bad); background: var(--bad-s); }
+tr.saya td { background: var(--pri-s); }
+tr.saya td:first-child { box-shadow: inset 4px 0 0 var(--acc, #fcbc0a); }
+#lihat-hasil { margin-bottom: 8px; }
+#penutup { --ok: #117e36; --bad: #c8141b; --bad-s: #fdecec; --acc: #fcbc0a; }
+#penutup tr.saya td { background: #fff3cd; }
+#penutup .juara.gagal .n, #penutup .juara.gagal .s { color: var(--bad); }
+#penutup .cincin.gagal { background: conic-gradient(#ed1c24 calc(var(--p) * 1%), #e9ebee 0); }
+#penutup .status { display: inline-block; margin: 14px 0 6px; padding: 6px 22px; border-radius: 10px; color: #fff; font-size: 1.2rem; font-weight: 800; letter-spacing: .04em; }
+#penutup .status.lulus { background: #117e36; }
+#penutup .status.gagal { background: #c8141b; }
+#penutup .btn.g.lebar { background: #128739; }

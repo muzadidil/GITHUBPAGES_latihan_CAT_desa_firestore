@@ -16,14 +16,38 @@ service cloud.firestore {
       allow list, delete: if false;
       // Dibuat saat tombol Mulai ditekan: jam mulai dari server, belum ada jawaban.
       allow create: if kemajuanSah(kunci, request.resource.data)
+        && !request.resource.data.keys().hasAny(['ke', 'terbaikBenar', 'terbaikDijawab'])
         && request.resource.data.mulai == request.time
         && request.resource.data.dijawab == 0;
-      // Waktu 2 jam, plus 5 menit untuk jawaban yang telat terkirim karena internet.
       allow update: if kemajuanSah(kunci, request.resource.data)
-        && request.resource.data.mulai == resource.data.mulai
-        && request.time <= resource.data.mulai + duration.value(125, 'm')
-        && request.resource.data.jawab.diff(resource.data.jawab).changedKeys().size() == 0
-        && request.resource.data.jawab.diff(resource.data.jawab).removedKeys().size() == 0;
+        && (lanjutSah(request.resource.data, resource.data) || ulangSah(request.resource.data, resource.data));
+    }
+
+    // Menjawab. Waktu 2 jam, plus 5 menit untuk jawaban yang telat terkirim karena internet.
+    function lanjutSah(d, lama) {
+      return d.mulai == lama.mulai
+        && request.time <= lama.mulai + duration.value(125, 'm')
+        && d.get('ke', 1) == lama.get('ke', 1)
+        && d.get('terbaikBenar', -1) == lama.get('terbaikBenar', -1)
+        && d.get('terbaikDijawab', 0) == lama.get('terbaikDijawab', 0)
+        && d.jawab.diff(lama.jawab).changedKeys().size() == 0
+        && d.jawab.diff(lama.jawab).removedKeys().size() == 0;
+    }
+
+    // Ujian ulang: hanya setelah semua dijawab atau waktu habis. Mulai dari nol dengan
+    // jam server, dan hasil terbaik sampai saat itu wajib ikut dibawa.
+    function ulangSah(d, lama) {
+      let pakaiBaru = lebihBaik(lama.benar, lama.dijawab, lama.get('terbaikBenar', -1), lama.get('terbaikDijawab', 0));
+      return (lama.dijawab >= 500 || request.time >= lama.mulai + duration.value(120, 'm'))
+        && d.dijawab == 0 && d.benar == 0 && d.mulai == request.time
+        && d.ke == lama.get('ke', 1) + 1
+        && d.terbaikBenar == (pakaiBaru ? lama.benar : lama.terbaikBenar)
+        && d.terbaikDijawab == (pakaiBaru ? lama.dijawab : lama.terbaikDijawab);
+    }
+
+    // Lebih baik = benar lebih banyak; bila sama, yang salahnya lebih sedikit.
+    function lebihBaik(benar, dijawab, benarLain, dijawabLain) {
+      return benar > benarLain || (benar == benarLain && dijawab <= dijawabLain);
     }
 
     // Penghubung nomor papan skor ke dokumen peserta. Hanya dibaca oleh aturan di bawah.
@@ -31,7 +55,7 @@ service cloud.firestore {
       allow read, write: if false;
     }
 
-    // Papan skor: bisa dilihat, dan isinya harus sama dengan jawaban yang tercatat,
+    // Papan skor: bisa dilihat, dan isinya harus sama dengan hasil TERBAIK yang tercatat,
     // jadi skor tidak bisa dikarang. Baris dibuat admin saat peserta diunggah.
     match /cat_nilai/{no} {
       allow get, list: if true;
@@ -43,16 +67,18 @@ service cloud.firestore {
       let kunci = get(/databases/$(database)/documents/cat_nomor/$(no)).data.kunci;
       let k = getAfter(/databases/$(database)/documents/cat_kemajuan/$(kunci)).data;
       let kolom = ['nama', 'dijawab', 'benar', 'at'];
+      let pakaiBaru = lebihBaik(k.benar, k.dijawab, k.get('terbaikBenar', -1), k.get('terbaikDijawab', 0));
       return d.keys().hasAll(kolom) && d.keys().hasOnly(kolom)
         && d.nama == resource.data.nama
-        && d.dijawab == k.dijawab && d.benar == k.benar
+        && d.benar == (pakaiBaru ? k.benar : k.terbaikBenar)
+        && d.dijawab == (pakaiBaru ? k.dijawab : k.terbaikDijawab)
         && d.at == request.time;
     }
 
     function kemajuanSah(kunci, d) {
       let kolom = ['nama', 'jawab', 'dijawab', 'benar', 'mulai', 'at'];
       return exists(/databases/$(database)/documents/cat_peserta/$(kunci))
-        && d.keys().hasAll(kolom) && d.keys().hasOnly(kolom)
+        && d.keys().hasAll(kolom) && d.keys().hasOnly(kolom.concat(['ke', 'terbaikBenar', 'terbaikDijawab']))
         && d.nama == get(/databases/$(database)/documents/cat_peserta/$(kunci)).data.nama
         && d.jawab is map
         && d.dijawab == d.jawab.size() && d.dijawab <= 500
